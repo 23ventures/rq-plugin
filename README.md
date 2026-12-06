@@ -53,6 +53,10 @@ The server's tools fall into these groups:
 
 The plugin sends data only to Runqueue (`api.runqueue.ai`). What Claude sends is what you ask it to: item titles and descriptions, comments, acceptance criteria, attached proof such as CI output, updates, and time-off dates. Runqueue stores these in your organization's workspace, under its own terms and retention. The plugin itself stores nothing, runs no local code, and has no hooks.
 
+## Privacy
+
+Runqueue's privacy policy: https://www.runqueue.ai/privacy
+
 ## Support
 
 Questions and issues: https://www.runqueue.ai

@@ -9,6 +9,7 @@
   },
   "homepage": "https://www.runqueue.ai",
   "repository": "https://github.com/23ventures/rq-plugin",
+  "privacyPolicyUrl": "https://www.runqueue.ai/privacy",
   "license": "MIT",
   "keywords": [
     "work-queue",
