@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "runqueue": {
+      "type": "http",
+      "url": "https://api.runqueue.ai/mcp"
+    }
+  }
+}

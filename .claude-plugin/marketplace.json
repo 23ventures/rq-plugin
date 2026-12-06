@@ -1,0 +1,15 @@
+{
+  "name": "runqueue-plugins",
+  "description": "Runqueue's plugins for Claude",
+  "owner": {
+    "name": "23ventures",
+    "url": "https://www.runqueue.ai"
+  },
+  "plugins": [
+    {
+      "name": "runqueue",
+      "source": "./",
+      "description": "Work from Runqueue's queue in Claude: claim, ship through review, post updates and time off."
+    }
+  ]
+}

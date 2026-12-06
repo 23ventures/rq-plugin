@@ -1,0 +1,20 @@
+{
+  "name": "runqueue",
+  "displayName": "Runqueue",
+  "version": "1.0.0",
+  "description": "Work from Runqueue's queue in Claude: claim the next item, hold a lease, ship it through review, and post weekly updates and time off.",
+  "author": {
+    "name": "23ventures",
+    "url": "https://www.runqueue.ai"
+  },
+  "homepage": "https://www.runqueue.ai",
+  "repository": "https://github.com/23ventures/rq-plugin",
+  "license": "MIT",
+  "keywords": [
+    "work-queue",
+    "project-management",
+    "agents",
+    "code-review",
+    "standup"
+  ]
+}
