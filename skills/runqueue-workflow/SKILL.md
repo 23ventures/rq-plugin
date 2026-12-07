@@ -41,6 +41,19 @@ Let Runqueue do the bookkeeping. Your job is to keep the lease honest and put th
 - Reviewers can't see lockfiles or very large or generated files and will ask a person to sign those off. Mark generated files `linguist-generated` in `.gitattributes`.
 - For stacked PRs, list the whole stack in each PR description.
 
+## QA goes in the QA plan, not a ticket
+
+When you finish an item, **never create a `qa`-kind item** to verify it. Instead post one `comment` on the item you finished, starting "For the QA plan", so whoever next edits the project's QA plan can turn it into a case:
+
+- what changed, in a line, and the PR
+- each acceptance criterion as action → expected result
+- live checks a person or device must run (set up, do, see)
+- roles and test accounts needed (never credentials)
+- risks, edge cases and bugs already filed
+- a suggested plan section and priority (P1 when the work is high risk)
+
+`list_qa_plans` and `get_qa_plan` show the plans and their sections.
+
 ## Before the session ends
 
 This is what keeps the queue from getting stuck:
