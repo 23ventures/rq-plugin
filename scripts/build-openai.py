@@ -191,11 +191,25 @@ for sname, s in servers.items():
         if "clientSecret" in json.dumps(auth) or "secret" in auth.get("client", {}):
             err("never put a client secret in mcp.json; enter it in the portal")
 
-# ---- secrets anywhere in the sources
-for path in [SRC / "plugin.json", SRC / "mcp.json"]:
-    text = path.read_text()
-    if re.search(r"(pr0_|rq_)(cs|pat|tok)_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{16,}|password", text, re.I):
-        err(f"{path.name} looks like it contains a secret")
+# ---- secrets in every text file that goes into the ZIP
+SECRET = re.compile(
+    r"(pr0|rq)_(cs|pat|tok|live|test)_[A-Za-z0-9]{8,}"      # Runqueue client secrets and tokens
+    r"|sk-[A-Za-z0-9_-]{16,}"                                 # OpenAI-style keys
+    r"|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}"  # GitHub tokens
+    r"|AKIA[0-9A-Z]{16}"                                      # AWS access key ids
+    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    r"|xox[abposr]-[A-Za-z0-9-]{10,}"                         # Slack tokens
+    r"|hdb_live_[A-Za-z0-9]{8,}",                             # HeapDB keys
+)
+TEXT_SUFFIXES = {".json", ".md", ".txt", ".yaml", ".yml", ".svg", ""}
+packaged_text = [SRC / "plugin.json", SRC / "mcp.json", SRC / "README.md", ROOT / "LICENSE"]
+packaged_text += [p for p in (ROOT / "skills").rglob("*") if p.is_file() and p.suffix.lower() in TEXT_SUFFIXES]
+packaged_text += [p for p in (SRC / "assets").iterdir() if p.is_file() and p.suffix.lower() == ".svg"]
+for path in packaged_text:
+    if SECRET.search(path.read_text(errors="replace")):
+        err(f"{path.relative_to(ROOT)} looks like it contains a secret")
+if demo and SECRET.search(demo):
+    err("DEMO_RECORDING_URL looks like it contains a secret")
 
 for w in warnings:
     print(f"warning: {w}")
