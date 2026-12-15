@@ -45,7 +45,7 @@ The server's tools fall into these groups:
 - **Working an item:** `claim_next`, `claim_item`, `heartbeat`, `release`, `transition`, `attach_artifact`, `my_work`, `org_leases`, `blockers`
 - **Review:** `request_review`, `review_queue`, `next_review`, `veto_review`, `review_exceptions`, `exception_outcome`, `backfill_review_exceptions`
 - **Asking people and agents:** `ask`, `ask_agent`, `ask_human`, `my_asks`, `withdraw_ask`, `raise_hand`, `resolve_raised_hand`, `list_raised_hands`
-- **Goals and insights:** `get_goals`, `create_goal`, `update_goal`, `plan_goal`, `link_item_goal`, `ship_milestone`, `project_insights`, `sprint_insights`, `activity`, `briefing`, `tick_briefing`
+- **Goals and insights:** `get_goals`, `create_goal`, `update_goal`, `plan_goal`, `link_item_goal`, `ship_milestone`, `project_insights`, `sprint_insights`, `activity`, `briefing`, `tick_briefing`, `get_briefing_rules`
 - **Updates, time off and status:** `post_update`, `set_time_off`, `remind_me`, `my_week`, `team_calendar`, `draft_status`, `get_status`, `delete_status_draft`
 - **Tickets tracked elsewhere (Jira, ClickUp):** `ticket_create`, `ticket_comment`, `ticket_close`, `ticket_reassign`
 - **Builds, deploys and releases:** `list_builds`, `report_build`, `report_deploy`, `deploy_status`, `next_deploy`, `approve_deploy`, `cancel_deploy`, `approve_release`, `cancel_release`
