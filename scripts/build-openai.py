@@ -140,6 +140,7 @@ def check_image(rel: str, field: str) -> None:
         return
     if p.stat().st_size > 5 * 1024 * 1024:
         err(f"{field} is over 5 MiB")
+        return
     if p.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".svg"}:
         err(f"{field} must be PNG, JPEG, WebP or SVG")
     if p.suffix.lower() == ".png":
