@@ -201,13 +201,32 @@ SECRET = re.compile(
     r"|xox[abposr]-[A-Za-z0-9-]{10,}"                         # Slack tokens
     r"|hdb_live_[A-Za-z0-9]{8,}",                             # HeapDB keys
 )
-TEXT_SUFFIXES = {".json", ".md", ".txt", ".yaml", ".yml", ".svg", ""}
-packaged_text = [SRC / "plugin.json", SRC / "mcp.json", SRC / "README.md", ROOT / "LICENSE"]
-packaged_text += [p for p in (ROOT / "skills").rglob("*") if p.is_file() and p.suffix.lower() in TEXT_SUFFIXES]
-packaged_text += [p for p in (SRC / "assets").iterdir() if p.is_file() and p.suffix.lower() == ".svg"]
-for path in packaged_text:
-    if SECRET.search(path.read_text(errors="replace")):
-        err(f"{path.relative_to(ROOT)} looks like it contains a secret")
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}  # binary images: checked by type, not scanned
+
+
+def packaged_files() -> list[tuple[Path, str]]:
+    """Every file that goes into the ZIP besides plugin.json, with its path inside the ZIP."""
+    out = [(SRC / "mcp.json", "mcp.json"), (SRC / "README.md", "README.md"), (ROOT / "LICENSE", "LICENSE")]
+    out += [(p, f"assets/{p.name}") for p in sorted((SRC / "assets").iterdir()) if p.is_file() and p.name != ".DS_Store"]
+    out += [(p, str(p.relative_to(ROOT))) for p in sorted((ROOT / "skills").rglob("*")) if p.is_file() and p.name != ".DS_Store"]
+    return out
+
+
+FILES = packaged_files()
+for src, arc in FILES:
+    if arc.startswith("assets/") and src.suffix.lower() not in IMAGE_SUFFIXES | {".svg"}:
+        err(f"{arc}: only PNG, JPEG, WebP and SVG images belong in assets/")
+# Scan plugin.json and every packaged file that isn't a binary image, whatever its suffix.
+for src, arc in [(SRC / "plugin.json", "plugin.json"), *FILES]:
+    if src.suffix.lower() in IMAGE_SUFFIXES:
+        continue
+    try:
+        text = src.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        err(f"{arc} isn't a text file or a PNG/JPEG/WebP image; leave it out of the package")
+        continue
+    if SECRET.search(text):
+        err(f"{arc} looks like it contains a secret")
 if demo and SECRET.search(demo):
     err("DEMO_RECORDING_URL looks like it contains a secret")
 
@@ -220,9 +239,7 @@ if errors:
 
 # ---- build
 OUT.parent.mkdir(exist_ok=True)
-files: list[tuple[Path, str]] = [(SRC / "mcp.json", "mcp.json"), (SRC / "README.md", "README.md"), (ROOT / "LICENSE", "LICENSE")]
-files += [(p, f"assets/{p.name}") for p in sorted((SRC / "assets").iterdir()) if p.is_file()]
-files += [(p, str(p.relative_to(ROOT))) for p in sorted((ROOT / "skills").rglob("*")) if p.is_file() and p.name != ".DS_Store"]
+files = FILES
 with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("plugin.json", json.dumps(plugin, indent=2, ensure_ascii=False) + "\n")
     for src, arc in files:
