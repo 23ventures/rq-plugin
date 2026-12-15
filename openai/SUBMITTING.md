@@ -13,7 +13,7 @@ The ZIP holds `plugin.json` and `mcp.json` at its root, plus `assets/`, `skills/
 
 These need the Runqueue server (pr0) or a person, not this repo:
 
-1. **Terms of service page.** `termsOfServiceURL` is required for public MCP review and points to `https://www.runqueue.ai/terms`, which doesn't exist yet.
+1. **Terms, privacy and support pages.** `termsOfServiceURL`, `privacyPolicyURL` and `supportURL` are all required for MCP review; they point at www.runqueue.ai/terms, /privacy and /support (live).
 2. **Docs URL.** The OAuth metadata advertises `https://app.runqueue.ai/docs/mcp`, which returns 404 (RUN-271).
 3. **Domain verification route.** The portal gives a token to serve as plain text at `https://api.runqueue.ai/.well-known/openai-apps-challenge`. The route has to exist before the MCP step can pass.
 4. **Organization verification** on platform.openai.com (business, as 23ventures), and an owner or a member with the Apps Management Write role.
