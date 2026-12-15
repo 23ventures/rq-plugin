@@ -18,6 +18,7 @@ import os
 import re
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -64,6 +65,38 @@ def contrast(a: str, b: str) -> float:
     return (la + 0.05) / (lb + 0.05)
 
 
+def png_size(data: bytes) -> tuple[int, int] | None:
+    """Width and height of a well-formed PNG, or None. Walks every chunk and checks its CRC,
+    needs IHDR first, at least one IDAT, IEND last, and an IDAT stream that decompresses."""
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return None
+    pos, size, idat, seen_end = 8, None, b"", False
+    while pos + 12 <= len(data):
+        length = int.from_bytes(data[pos:pos + 4], "big")
+        kind = data[pos + 4:pos + 8]
+        body = data[pos + 8:pos + 8 + length]
+        crc = data[pos + 8 + length:pos + 12 + length]
+        if len(body) != length or len(crc) != 4 or zlib.crc32(kind + body) != int.from_bytes(crc, "big"):
+            return None
+        if pos == 8:
+            if kind != b"IHDR" or length != 13:
+                return None
+            size = (int.from_bytes(body[0:4], "big"), int.from_bytes(body[4:8], "big"))
+        if kind == b"IDAT":
+            idat += body
+        pos += 12 + length
+        if kind == b"IEND":
+            seen_end = True
+            break
+    if not size or not idat or not seen_end or pos != len(data):
+        return None
+    try:
+        zlib.decompress(idat)
+    except zlib.error:
+        return None
+    return size
+
+
 def check_image(rel: str, field: str) -> None:
     if not rel.startswith("./"):
         err(f"{field} must start with ./ (got {rel!r})")
@@ -76,11 +109,13 @@ def check_image(rel: str, field: str) -> None:
     if p.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".svg"}:
         err(f"{field} must be PNG, JPEG, WebP or SVG")
     if p.suffix.lower() == ".png":
-        with p.open("rb") as f:
-            head = f.read(24)
-        w, h = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
-        if w != h or w < 48:
-            err(f"{field} must be square and at least 48x48 (is {w}x{h})")
+        size = png_size(p.read_bytes())
+        if size is None:
+            err(f"{field} isn't a valid PNG (bad signature, chunk or CRC, or missing IHDR/IDAT/IEND)")
+        elif size[0] != size[1] or size[0] < 48:
+            err(f"{field} must be square and at least 48x48 (is {size[0]}x{size[1]})")
+    elif p.suffix.lower() != ".svg":
+        err(f"{field}: use a PNG or SVG so its size can be checked")
 
 
 plugin = json.loads((SRC / "plugin.json").read_text())
