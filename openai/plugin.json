@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "runqueue",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "See your Runqueue work queue, blocked items, goals and reviews from the chat, file and update items, and record time off.",
   "author": {
     "name": "23ventures",
@@ -32,6 +32,7 @@
         "websiteURL": "https://www.runqueue.ai",
         "privacyPolicyURL": "https://www.runqueue.ai/privacy",
         "termsOfServiceURL": "https://www.runqueue.ai/terms",
+        "supportURL": "https://www.runqueue.ai/support",
         "defaultPrompt": [
           "What's at the top of my Runqueue queue?",
           "What's blocked across my Runqueue projects, and why?",

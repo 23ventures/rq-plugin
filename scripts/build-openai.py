@@ -187,8 +187,10 @@ for p in prompts:
 caps = ui.get("capabilities", [])
 if len(caps) > 20 or any(len(c) > 120 for c in caps):
     err("interface.capabilities: at most 20 items of 120 characters")
-for k in ("websiteURL", "privacyPolicyURL", "termsOfServiceURL"):
+for k in ("websiteURL", "privacyPolicyURL", "termsOfServiceURL", "supportURL"):  # all four are required for MCP review
     https(ui.get(k), f"interface.{k}")
+    if isinstance(ui.get(k), str) and len(ui[k]) > 1024:
+        err(f"interface.{k} is over 1024 characters")
 if not re.fullmatch(r"#[0-9A-Fa-f]{6}", ui.get("brandColor", "")) or contrast(ui["brandColor"], "#FFFFFF") < 2:
     err("interface.brandColor must be #RRGGBB with at least 2:1 contrast against white")
 if "brandColorDark" in ui and (not re.fullmatch(r"#[0-9A-Fa-f]{6}", ui["brandColorDark"]) or contrast(ui["brandColorDark"], "#212121") < 2):
