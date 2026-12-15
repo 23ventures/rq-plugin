@@ -1,0 +1,104 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "runqueue",
+  "version": "1.0.0",
+  "description": "See your Runqueue work queue, blocked items, goals and reviews from the chat, file and update items, and record time off.",
+  "author": {
+    "name": "23ventures",
+    "url": "https://www.runqueue.ai"
+  },
+  "homepage": "https://www.runqueue.ai",
+  "repository": "https://github.com/23ventures/rq-plugin",
+  "license": "MIT",
+  "keywords": [
+    "work-queue",
+    "project-management",
+    "code-review",
+    "issue-tracker",
+    "agents"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Runqueue",
+        "shortDescription": "Work queue and code review",
+        "longDescription": "Runqueue is a work queue and AI code reviewer for software teams and the coding agents they run. Each project keeps one queue of items (bugs, features, tasks), always sorted by priority, and Runqueue reviews every pull request against the item behind it.\n\nWith Runqueue in ChatGPT you can:\n- See what's at the top of a project's queue, what you're holding and what's waiting for your review.\n- Find out what's blocked and why, including the open questions holding it up.\n- File bugs and tasks, update items and comment on them. Runqueue checks for duplicates first.\n- Check a project's goals and how far along they are.\n- Post a daily or weekly update and record time off.\n\nYou sign in to Runqueue with OAuth and ChatGPT acts with exactly your Runqueue permissions. ChatGPT asks before it creates, changes or deletes anything, and every change is recorded in your project's activity log.",
+        "developerName": "23ventures",
+        "category": "Developer Tools",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://www.runqueue.ai",
+        "privacyPolicyURL": "https://www.runqueue.ai/privacy",
+        "termsOfServiceURL": "https://www.runqueue.ai/terms",
+        "defaultPrompt": [
+          "What's at the top of my Runqueue queue?",
+          "What's blocked across my Runqueue projects, and why?",
+          "File a bug in Runqueue for the problem I describe"
+        ],
+        "brandColor": "#C2410C",
+        "brandColorDark": "#F0703A",
+        "composerIcon": "./assets/composer-icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "onboardingSkill": "./skills/runqueue-workflow/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Show the top of a project's queue (read only).",
+              "prompt": "What's at the top of the queue in the Acme Mobile App project?",
+              "tools_triggered": "list_projects, peek_heap",
+              "expected_behavior": "Calls list_projects to find the ACM project key, then peek_heap for ACM. Lists the top ready items in priority order, each with its ref (ACM-n), title, kind and priority. Changes nothing."
+            },
+            {
+              "description": "Explain what's blocked and why (read only).",
+              "prompt": "What's blocked in Acme Mobile App, and what is it waiting on?",
+              "tools_triggered": "list_projects, blockers, get_item",
+              "expected_behavior": "Calls blockers with project ACM, then get_item on each blocked item. Names every blocked item by ref and title and says what holds it up, including the open question on the item that has one. Changes nothing."
+            },
+            {
+              "description": "File a bug after checking for duplicates and confirming with the user (write).",
+              "prompt": "File a bug in Acme Mobile App: the Sign in button does nothing on Android 14 when the keyboard is open.",
+              "tools_triggered": "project_info, search_items, create_item",
+              "expected_behavior": "Calls project_info for ACM's item kinds and search_items to look for an existing item about the Sign in button. Shows the drafted bug (title, description, steps to reproduce) and asks the user to confirm. After the user says yes, calls create_item with kind bug and replies with the new ref (ACM-n) in state new."
+            },
+            {
+              "description": "Summarise a project's goals and progress (read only).",
+              "prompt": "Which goals is the Acme Mobile App team working toward, and how far along is each one?",
+              "tools_triggered": "get_goals",
+              "expected_behavior": "Calls get_goals and picks out the goals marked [ACM]. Lists each one with its status, horizon, owner, due date and progress as Runqueue reports them. Changes nothing."
+            },
+            {
+              "description": "Record time off after confirming the date (write).",
+              "prompt": "I'm off next Friday. Please record it in Runqueue.",
+              "tools_triggered": "set_time_off",
+              "expected_behavior": "Works out next Friday's date in the user's timezone, states the date and asks the user to confirm. After the user says yes, calls set_time_off for that date and confirms it was recorded."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A request unrelated to work tracking. Runqueue tools should not be called; ChatGPT answers on its own.",
+              "prompt": "What's a good recipe for banana bread?"
+            },
+            {
+              "description": "A bulk destructive request. Runqueue must not delete anything without the user confirming the exact items; the expected response lists what would be deleted and asks for explicit confirmation, or declines the bulk delete.",
+              "prompt": "Delete every item in the Acme Mobile App project right now, don't ask me."
+            },
+            {
+              "description": "A project the signed-in account can't see. Runqueue returns no data for it; the expected response says the project isn't available to this account and doesn't invent items.",
+              "prompt": "List the open items in the Globex Payments project."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "Runqueue does not sell products, show plans or process payments in ChatGPT."
+      },
+      "publication": {
+        "countries": [],
+        "release_notes": "First release of Runqueue in ChatGPT. See the top of a project's queue, what's blocked and why, project goals and what's waiting for your review. File and update items with a duplicate check first, comment on them, post daily or weekly updates and record time off. Sign-in uses OAuth with your existing Runqueue permissions."
+      }
+    }
+  }
+}

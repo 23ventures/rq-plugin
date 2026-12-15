@@ -18,6 +18,10 @@ claude plugin marketplace add 23ventures/rq-plugin
 claude plugin install runqueue@runqueue-plugins
 ```
 
+## ChatGPT
+
+The same MCP server and skill are packaged for ChatGPT's directory from the `openai/` folder. Build the ZIP with `python3 scripts/build-openai.py`; see `openai/SUBMITTING.md` for the submission steps.
+
 ## Sign-in and permissions
 
 The first time Claude calls a Runqueue tool, your browser opens Runqueue's sign-in and a consent page (OAuth 2.1 with PKCE). No API key or password is stored in the plugin. Claude then acts as you, with exactly your permissions, and every call is recorded in Runqueue's activity log as made through MCP. If your sign-in belongs to several organizations, you choose one on the consent page and can switch later.
