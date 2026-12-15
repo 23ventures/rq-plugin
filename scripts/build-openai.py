@@ -90,9 +90,32 @@ def png_size(data: bytes) -> tuple[int, int] | None:
             break
     if not size or not idat or not seen_end or pos != len(data):
         return None
+    w, h = size
+    ihdr = data[16:29]
+    depth, color, compression, filtering, interlace = ihdr[8], ihdr[9], ihdr[10], ihdr[11], ihdr[12]
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
+    allowed = {0: {1, 2, 4, 8, 16}, 2: {8, 16}, 3: {1, 2, 4, 8}, 4: {8, 16}, 6: {8, 16}}.get(color, set())
+    if not w or not h or channels is None or depth not in allowed or compression or filtering or interlace not in (0, 1):
+        return None
     try:
-        zlib.decompress(idat)
+        raw = zlib.decompress(idat)
     except zlib.error:
+        return None
+    # The decompressed stream must hold exactly one filter byte (0-4) plus the declared pixels
+    # for every scanline, of the whole image or of each Adam7 pass when interlaced.
+    bpp = channels * depth
+    passes = [(0, 0, 1, 1)] if interlace == 0 else [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)]
+    off = 0
+    for x0, y0, dx, dy in passes:
+        pw, ph = (w - x0 + dx - 1) // dx if w > x0 else 0, (h - y0 + dy - 1) // dy if h > y0 else 0
+        if not pw or not ph:
+            continue
+        row = (pw * bpp + 7) // 8
+        for _ in range(ph):
+            if off >= len(raw) or raw[off] > 4:
+                return None
+            off += 1 + row
+    if off != len(raw):
         return None
     return size
 
@@ -111,7 +134,7 @@ def check_image(rel: str, field: str) -> None:
     if p.suffix.lower() == ".png":
         size = png_size(p.read_bytes())
         if size is None:
-            err(f"{field} isn't a valid PNG (bad signature, chunk or CRC, or missing IHDR/IDAT/IEND)")
+            err(f"{field} isn't a valid PNG (bad signature, chunk or CRC, or missing IHDR/IDAT/IEND, or pixel data that does not match its size)")
         elif size[0] != size[1] or size[0] < 48:
             err(f"{field} must be square and at least 48x48 (is {size[0]}x{size[1]})")
     elif p.suffix.lower() != ".svg":
