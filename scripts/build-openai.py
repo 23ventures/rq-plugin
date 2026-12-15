@@ -97,14 +97,25 @@ def png_size(data: bytes) -> tuple[int, int] | None:
     allowed = {0: {1, 2, 4, 8, 16}, 2: {8, 16}, 3: {1, 2, 4, 8}, 4: {8, 16}, 6: {8, 16}}.get(color, set())
     if not w or not h or channels is None or depth not in allowed or compression or filtering or interlace not in (0, 1):
         return None
-    try:
-        raw = zlib.decompress(idat)
-    except zlib.error:
+    if w > 4096 or h > 4096:  # icons; keeps the expected pixel data small
         return None
     # The decompressed stream must hold exactly one filter byte (0-4) plus the declared pixels
     # for every scanline, of the whole image or of each Adam7 pass when interlaced.
     bpp = channels * depth
     passes = [(0, 0, 1, 1)] if interlace == 0 else [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)]
+    expected = 0
+    for x0, y0, dx, dy in passes:
+        pw, ph = (w - x0 + dx - 1) // dx if w > x0 else 0, (h - y0 + dy - 1) // dy if h > y0 else 0
+        if pw and ph:
+            expected += ph * (1 + (pw * bpp + 7) // 8)
+    # Decompress at most one byte more than the image can hold, so a crafted stream can't blow up memory.
+    try:
+        d = zlib.decompressobj()
+        raw = d.decompress(idat, expected + 1)
+    except zlib.error:
+        return None
+    if len(raw) != expected or not d.eof:
+        return None
     off = 0
     for x0, y0, dx, dy in passes:
         pw, ph = (w - x0 + dx - 1) // dx if w > x0 else 0, (h - y0 + dy - 1) // dy if h > y0 else 0
