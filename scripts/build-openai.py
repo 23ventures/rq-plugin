@@ -19,6 +19,7 @@ import re
 import sys
 import zipfile
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "openai"
@@ -38,8 +39,16 @@ def err(msg: str) -> None:
 
 
 def https(url: object, field: str) -> None:
-    if not isinstance(url, str) or not url.startswith("https://") or "@" in url.split("/")[2]:
-        err(f"{field} must be an https URL without credentials (got {url!r})")
+    ok = False
+    if isinstance(url, str):
+        try:
+            u = urlsplit(url)
+            ok = (u.scheme == "https" and bool(u.hostname) and "." in u.hostname
+                  and u.username is None and u.password is None and u.port in (None, 443))
+        except ValueError:
+            ok = False
+    if not ok:
+        err(f"{field} must be an https URL with a host and no credentials (got {url!r})")
 
 
 def luminance(hex_color: str) -> float:
