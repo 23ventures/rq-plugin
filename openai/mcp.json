@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "runqueue": {
+      "type": "streamable-http",
+      "url": "https://api.runqueue.ai/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://app.runqueue.ai/oauth/authorize",
+            "tokenUrl": "https://api.runqueue.ai/oauth/token",
+            "registrationUrl": "https://api.runqueue.ai/oauth/register",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}

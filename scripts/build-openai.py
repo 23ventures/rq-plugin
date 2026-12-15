@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Build and check the ChatGPT (OpenAI) plugin ZIP for Runqueue.
+
+Usage:
+  python3 scripts/build-openai.py                       # check and build dist/runqueue-openai.zip
+  DEMO_RECORDING_URL=https://... python3 scripts/build-openai.py
+
+The ZIP has plugin.json and mcp.json at its root, plus assets/, skills/, README.md and LICENSE.
+Sources: openai/plugin.json, openai/mcp.json, openai/assets/, openai/README.md, skills/, LICENSE.
+The Claude plugin files (.claude-plugin/, .mcp.json) are left out so the portal reads only the OpenAI manifest.
+
+The checks follow https://developers.openai.com/plugins/deploy/submission and
+https://developers.openai.com/plugins/build/plugins. Reviewer credentials never go in the ZIP:
+the portal rejects test_credentials and reviewer_instructions in metadata.
+"""
+import json
+import os
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "openai"
+OUT = ROOT / "dist" / "runqueue-openai.zip"
+PLUGIN_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+TOP_LEVEL = {"$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords", "extensions"}
+# Tool names the test cases may mention: the Runqueue MCP server's tools (see README.md "Tools").
+README_TOOLS = set(re.findall(r"`([a-z_]+)`", (ROOT / "README.md").read_text()))
+
+errors: list[str] = []
+warnings: list[str] = []
+
+
+def err(msg: str) -> None:
+    errors.append(msg)
+
+
+def https(url: object, field: str) -> None:
+    if not isinstance(url, str) or not url.startswith("https://") or "@" in url.split("/")[2]:
+        err(f"{field} must be an https URL without credentials (got {url!r})")
+
+
+def luminance(hex_color: str) -> float:
+    def ch(v: int) -> float:
+        c = v / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (int(hex_color[i:i + 2], 16) for i in (1, 3, 5))
+    return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
+
+
+def contrast(a: str, b: str) -> float:
+    la, lb = sorted((luminance(a), luminance(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def check_image(rel: str, field: str) -> None:
+    if not rel.startswith("./"):
+        err(f"{field} must start with ./ (got {rel!r})")
+    p = SRC / rel[2:]
+    if not p.is_file():
+        err(f"{field} file missing: {p}")
+        return
+    if p.stat().st_size > 5 * 1024 * 1024:
+        err(f"{field} is over 5 MiB")
+    if p.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".svg"}:
+        err(f"{field} must be PNG, JPEG, WebP or SVG")
+    if p.suffix.lower() == ".png":
+        with p.open("rb") as f:
+            head = f.read(24)
+        w, h = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+        if w != h or w < 48:
+            err(f"{field} must be square and at least 48x48 (is {w}x{h})")
+
+
+plugin = json.loads((SRC / "plugin.json").read_text())
+mcp = json.loads((SRC / "mcp.json").read_text())
+
+# ---- plugin.json, portable manifest
+if plugin.get("$schema") != PLUGIN_SCHEMA:
+    err("plugin.json $schema must be the Agent Plugins 1.0.0 URL")
+extra = set(plugin) - TOP_LEVEL
+if extra:
+    err(f"plugin.json has keys the schema doesn't allow: {sorted(extra)}")
+name = plugin.get("name", "")
+if not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]{0,62}[a-z0-9])?", name) or "--" in name or ".." in name:
+    err(f"plugin.json name {name!r} isn't a valid plugin name")
+
+oa = plugin.get("extensions", {}).get("com.openai", {})
+ui = oa.get("interface", {})
+limits = {"displayName": 30, "shortDescription": 30, "longDescription": 4000, "developerName": 80}
+for k, n in limits.items():
+    v = ui.get(k)
+    if not isinstance(v, str) or not v.strip():
+        err(f"interface.{k} is required")
+    elif len(v) > n:
+        err(f"interface.{k} is {len(v)} characters; the limit is {n}")
+prompts = ui.get("defaultPrompt", [])
+prompts = [prompts] if isinstance(prompts, str) else prompts
+if not 1 <= len(prompts) <= 3 or len(set(prompts)) != len(prompts):
+    err("interface.defaultPrompt needs 1 to 3 unique prompts")
+for p in prompts:
+    if len(p) > 128:
+        err(f"defaultPrompt over 128 characters: {p!r}")
+    if "@" in p:
+        err(f"defaultPrompt must not @mention an app: {p!r}")
+caps = ui.get("capabilities", [])
+if len(caps) > 20 or any(len(c) > 120 for c in caps):
+    err("interface.capabilities: at most 20 items of 120 characters")
+for k in ("websiteURL", "privacyPolicyURL", "termsOfServiceURL"):
+    https(ui.get(k), f"interface.{k}")
+if not re.fullmatch(r"#[0-9A-Fa-f]{6}", ui.get("brandColor", "")) or contrast(ui["brandColor"], "#FFFFFF") < 2:
+    err("interface.brandColor must be #RRGGBB with at least 2:1 contrast against white")
+if "brandColorDark" in ui and (not re.fullmatch(r"#[0-9A-Fa-f]{6}", ui["brandColorDark"]) or contrast(ui["brandColorDark"], "#212121") < 2):
+    err("interface.brandColorDark must be #RRGGBB with at least 2:1 contrast against #212121")
+for k in ("logo", "composerIcon"):
+    if k not in ui:
+        err(f"interface.{k} is required for distribution packages")
+    else:
+        check_image(ui[k], f"interface.{k}")
+skill = oa.get("onboardingSkill")
+if skill and not (ROOT / skill[2:]).is_file():
+    err(f"onboardingSkill {skill} doesn't exist")
+
+# ---- review and publication
+review = oa.get("review", {})
+for bad in ("test_credentials", "reviewer_instructions"):
+    if bad in review or bad in oa:
+        err(f"{bad} must not be in the ZIP; enter it in the portal's Review details")
+tc = review.get("test_cases", {})
+pos, neg = tc.get("positive", []), tc.get("negative", [])
+if len(pos) < 5:
+    err(f"review needs 5 positive test cases (has {len(pos)})")
+if len(neg) < 3:
+    err(f"review needs 3 negative test cases (has {len(neg)})")
+for i, c in enumerate(pos, 1):
+    for k in ("description", "prompt", "tools_triggered", "expected_behavior"):
+        if not c.get(k):
+            err(f"positive case {i} is missing {k}")
+    for t in (s.strip() for s in c.get("tools_triggered", "").split(",")):
+        if t and t not in README_TOOLS:
+            err(f"positive case {i} names tool {t!r}, which isn't in README.md's tool list")
+for i, c in enumerate(neg, 1):
+    for k in ("description", "prompt"):
+        if not c.get(k):
+            err(f"negative case {i} is missing {k}")
+demo = os.environ.get("DEMO_RECORDING_URL") or review.get("demo_recording_url")
+if demo:
+    https(demo, "review.demo_recording_url")
+    review["demo_recording_url"] = demo
+else:
+    warnings.append("review.demo_recording_url is not set: MCP review requires it. "
+                    "Rebuild with DEMO_RECORDING_URL=https://... or enter it in the portal.")
+pub = oa.get("publication", {})
+if any(not re.fullmatch(r"[A-Z]{2}", c) for c in pub.get("countries", [])):
+    err("publication.countries must be uppercase two-letter codes ([] means everywhere)")
+if not pub.get("release_notes"):
+    err("publication.release_notes is required")
+
+# ---- mcp.json
+if mcp.get("$schema") != MCP_SCHEMA:
+    err("mcp.json $schema must be the Agent Plugins 1.0.0 MCP URL")
+servers = mcp.get("mcpServers", {})
+if len(servers) != 1:
+    err("exactly one MCP server is allowed per plugin")
+for sname, s in servers.items():
+    https(s.get("url"), f"mcpServers.{sname}.url")
+    if s.get("headers"):
+        err("public remote MCP servers can't send headers")
+    auth = s.get("extensions", {}).get("com.openai", {}).get("auth", {})
+    if auth.get("type") not in {"none", "oauth", "mixed"}:
+        err("auth.type must be none, oauth or mixed")
+    if auth.get("type") in {"oauth", "mixed"}:
+        for k in ("authorizationUrl", "tokenUrl"):
+            https(auth.get(k), f"auth.{k}")
+        mode = auth.get("client", {}).get("mode")
+        if mode not in {"provided", "dcr", "cimd"}:
+            err("auth.client.mode must be provided, dcr or cimd")
+        if mode == "dcr":
+            https(auth.get("registrationUrl"), "auth.registrationUrl")
+        if "clientSecret" in json.dumps(auth) or "secret" in auth.get("client", {}):
+            err("never put a client secret in mcp.json; enter it in the portal")
+
+# ---- secrets anywhere in the sources
+for path in [SRC / "plugin.json", SRC / "mcp.json"]:
+    text = path.read_text()
+    if re.search(r"(pr0_|rq_)(cs|pat|tok)_[A-Za-z0-9]{8,}|sk-[A-Za-z0-9]{16,}|password", text, re.I):
+        err(f"{path.name} looks like it contains a secret")
+
+for w in warnings:
+    print(f"warning: {w}")
+if errors:
+    for e in errors:
+        print(f"error: {e}")
+    sys.exit(1)
+
+# ---- build
+OUT.parent.mkdir(exist_ok=True)
+files: list[tuple[Path, str]] = [(SRC / "mcp.json", "mcp.json"), (SRC / "README.md", "README.md"), (ROOT / "LICENSE", "LICENSE")]
+files += [(p, f"assets/{p.name}") for p in sorted((SRC / "assets").iterdir()) if p.is_file()]
+files += [(p, str(p.relative_to(ROOT))) for p in sorted((ROOT / "skills").rglob("*")) if p.is_file() and p.name != ".DS_Store"]
+with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("plugin.json", json.dumps(plugin, indent=2, ensure_ascii=False) + "\n")
+    for src, arc in files:
+        z.write(src, arc)
+print(f"built {OUT.relative_to(ROOT)} ({OUT.stat().st_size} bytes)")
+with zipfile.ZipFile(OUT) as z:
+    for n in z.namelist():
+        print(f"  {n}")
