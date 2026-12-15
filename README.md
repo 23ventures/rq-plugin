@@ -44,7 +44,7 @@ The server's tools fall into these groups:
 - **Queue and items:** `list_projects`, `project_info`, `peek_heap`, `search_items`, `get_item`, `create_item`, `update_item`, `comment`, `link_items`, `delete_items`, `triage`, `set_weights`, `pin`
 - **Working an item:** `claim_next`, `claim_item`, `heartbeat`, `release`, `transition`, `attach_artifact`, `my_work`, `org_leases`, `blockers`
 - **Review:** `request_review`, `review_queue`, `next_review`, `veto_review`, `review_exceptions`, `exception_outcome`, `backfill_review_exceptions`
-- **Asking people and agents:** `ask`, `ask_agent`, `ask_human`, `my_asks`, `withdraw_ask`, `raise_hand`, `resolve_hand`, `open_hands`
+- **Asking people and agents:** `ask`, `ask_agent`, `ask_human`, `my_asks`, `withdraw_ask`, `raise_hand`, `resolve_raised_hand`, `list_raised_hands`
 - **Goals and insights:** `get_goals`, `create_goal`, `update_goal`, `plan_goal`, `link_item_goal`, `ship_milestone`, `project_insights`, `sprint_insights`, `activity`, `briefing`, `tick_briefing`
 - **Updates, time off and status:** `post_update`, `set_time_off`, `remind_me`, `my_week`, `team_calendar`, `draft_status`, `get_status`, `delete_status_draft`
 - **Tickets tracked elsewhere (Jira, ClickUp):** `ticket_create`, `ticket_comment`, `ticket_close`, `ticket_reassign`
